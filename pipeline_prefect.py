@@ -4,7 +4,10 @@ Lancement :
     python pipeline_prefect.py --flow all
     python pipeline_prefect.py --flow train        (ou entrainement)
     python pipeline_prefect.py --flow evaluate
-    python pipeline_prefect.py --flow code
+    python pipeline_prefect.py --flow code         (format + static + dynamic)
+    python pipeline_prefect.py --flow format       (formatage : black)
+    python pipeline_prefect.py --flow static       (tests statiques : flake8, bandit)
+    python pipeline_prefect.py --flow dynamic      (tests dynamiques : pytest)
     python pipeline_prefect.py --flow predict
     python pipeline_prefect.py --flow install
 """
@@ -153,6 +156,25 @@ def install_flow():
     install_dependencies()
 
 
+@flow(name="format", log_prints=True)
+def format_flow():
+    """Flow : formatage du code (black)."""
+    format_code()
+
+
+@flow(name="static", log_prints=True)
+def static_flow():
+    """Flow : tests statiques, le code n'est pas exécuté (flake8, bandit)."""
+    code_quality()
+    code_security()
+
+
+@flow(name="dynamic", log_prints=True)
+def dynamic_flow():
+    """Flow : tests dynamiques, le code est exécuté (pytest)."""
+    run_unit_tests()
+
+
 @flow(name="code", log_prints=True)
 def code_flow():
     """Flow : formatage, qualité, sécurité puis tests unitaires."""
@@ -216,6 +238,9 @@ FLOWS = {
     "evaluate": evaluate_flow,
     "predict": predict_flow,
     "code": code_flow,
+    "format": format_flow,
+    "static": static_flow,
+    "dynamic": dynamic_flow,
     "install": install_flow,
 }
 

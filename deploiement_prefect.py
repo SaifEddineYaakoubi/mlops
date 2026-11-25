@@ -14,9 +14,12 @@ from prefect.schedules import Cron
 from pipeline_prefect import (
     all_flow,
     code_flow,
+    dynamic_flow,
     evaluate_flow,
+    format_flow,
     install_flow,
     predict_flow,
+    static_flow,
     train_flow,
 )
 
@@ -39,6 +42,15 @@ def main():
             name="ml-pipeline-predict", tags=["prediction", "mlops"]
         ),
         code_flow.to_deployment(name="ml-pipeline-code", tags=["code", "mlops"]),
+        format_flow.to_deployment(
+            name="ml-pipeline-format", tags=["code", "format", "mlops"]
+        ),
+        static_flow.to_deployment(
+            name="ml-pipeline-static", tags=["code", "static", "mlops"]
+        ),
+        dynamic_flow.to_deployment(
+            name="ml-pipeline-dynamic", tags=["code", "dynamic", "mlops"]
+        ),
         install_flow.to_deployment(name="ml-pipeline-install", tags=["setup", "mlops"]),
     ]
     serve(*deployments)
