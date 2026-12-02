@@ -10,6 +10,7 @@ Lancement :
     python pipeline_prefect.py --flow dynamic      (tests dynamiques : pytest)
     python pipeline_prefect.py --flow predict
     python pipeline_prefect.py --flow install
+    python pipeline_prefect.py --flow api          (lance l'API FastAPI)
 """
 
 import argparse
@@ -31,8 +32,10 @@ from model_pipeline import (
 
 # Les outils de qualité ne doivent viser que NOS fichiers (consigne du TP),
 # sinon ils scannent tout le venv et prennent énormément de temps.
-FICHIERS = ["model_pipeline.py", "main.py", "pipeline_prefect.py"]
-FICHIER_TESTS = "test_model_pipeline.py"
+FICHIERS = ["model_pipeline.py", "main.py", "pipeline_prefect.py", "app.py"]
+FICHIERS_TESTS = ["test_model_pipeline.py", "test_app.py"]
+API_HOST = "127.0.0.1"
+API_PORT = 8000
 
 
 def executer(commande):
@@ -103,7 +106,7 @@ def code_security():
 @task(name="Tests unitaires (pytest)")
 def run_unit_tests():
     """Exécute les tests unitaires du pipeline avec pytest."""
-    executer([sys.executable, "-m", "pytest", "-q", FICHIER_TESTS])
+    executer([sys.executable, "-m", "pytest", "-q"] + FICHIERS_TESTS)
 
 
 @task(name="Préparation des données")
@@ -147,6 +150,49 @@ def predict_task(model, X_test, y_test, n=5):
     for i, (pred, reel) in enumerate(zip(predictions, y_test.head(n)), 1):
         print(f"Client {i} : prédit={pred}  réel={reel}")
     return predictions
+
+
+@task(name="Vérifier le modèle")
+def check_model():
+    """Indique si le modèle sauvegardé existe sur le disque."""
+    existe = os.path.exists(MODEL_PATH)
+    logger = get_run_logger()
+    if existe:
+        logger.info("Modèle trouvé : %s", MODEL_PATH)
+    else:
+        logger.warning("Modèle absent : %s, il faut l'entraîner.", MODEL_PATH)
+    return existe
+
+
+@task(name="Lancer l'API (FastAPI)")
+def start_api():
+    """Démarre l'API avec uvicorn. Bloquant : Ctrl+C pour arrêter."""
+    logger = get_run_logger()
+    logger.info("API : http://%s:%s/docs (Ctrl+C pour arrêter)", API_HOST, API_PORT)
+    commande = [
+        sys.executable,
+        "-m",
+        "uvicorn",
+        "app:app",
+        "--host",
+        API_HOST,
+        "--port",
+        str(API_PORT),
+    ]
+    processus = subprocess.Popen(commande)
+    try:
+        processus.wait()
+    except KeyboardInterrupt:
+        logger.info("API arrêtée.")
+    finally:
+        # Quoi qu'il arrive (Ctrl+C, annulation depuis l'UI), on ne laisse
+        # jamais uvicorn tourner en arrière-plan.
+        if processus.poll() is None:
+            processus.terminate()
+            try:
+                processus.wait(timeout=10)
+            except subprocess.TimeoutExpired:
+                processus.kill()
 
 
 # ---------------------------------------------------------------- FLOWS ----
@@ -216,6 +262,14 @@ def predict_flow():
     predict_task(model, X_test, y_test)
 
 
+@flow(name="api", log_prints=True)
+def api_flow():
+    """Flow : vérifie le modèle (l'entraîne s'il manque) puis lance l'API."""
+    if not check_model():
+        train_flow()
+    start_api()
+
+
 @flow(name="all", log_prints=True)
 def all_flow():
     """Flow complet : projet -> dépendances -> code -> données -> modèle.
@@ -242,6 +296,7 @@ FLOWS = {
     "static": static_flow,
     "dynamic": dynamic_flow,
     "install": install_flow,
+    "api": api_flow,
 }
 
 

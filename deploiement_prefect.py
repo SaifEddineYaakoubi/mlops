@@ -13,6 +13,7 @@ from prefect.schedules import Cron
 
 from pipeline_prefect import (
     all_flow,
+    api_flow,
     code_flow,
     dynamic_flow,
     evaluate_flow,
@@ -52,6 +53,11 @@ def main():
             name="ml-pipeline-dynamic", tags=["code", "dynamic", "mlops"]
         ),
         install_flow.to_deployment(name="ml-pipeline-install", tags=["setup", "mlops"]),
+        # API FastAPI : flow qui reste actif tant que l'API tourne
+        # (à arrêter depuis l'interface : Cancel sur le run)
+        api_flow.to_deployment(
+            name="ml-pipeline-api", tags=["api", "serving", "mlops"]
+        ),
     ]
     serve(*deployments)
 
